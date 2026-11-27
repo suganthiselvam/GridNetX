@@ -1,0 +1,38 @@
+# Environment variables (contains SMTP credentials)
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual environment
+.venv/
+venv/
+env/
+
+# SQLite databases
+*.db
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Distribution / packaging
+dist/
+build/
+*.egg-info/
+
+# Recovery backup
+gridnetx_recovery_backup_20261024_065802_final_unified_monitoring.zip
+
+# Temporary development files
+scratch/
+

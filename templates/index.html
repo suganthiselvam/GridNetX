@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="GridNetX – Real-time smart grid monitoring, machine-learning demand prediction, and fault detection system.">
+  <title>GridNetX – Smart Grid Analysis &amp; Monitoring</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <script src="/static/script.js" defer></script>
+</head>
+<body>
+  <div class="app-layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <a href="/" class="brand-link">
+          <span class="brand-badge">GNX</span>
+          <div class="brand-text">
+            <h2>GridNetX</h2>
+            <span class="brand-sub">Smart Grid Analysis</span>
+          </div>
+        </a>
+      </div>
+      <nav class="sidebar-nav" aria-label="Main Navigation">
+        <a href="/" class="nav-link active">
+          <span class="nav-text">Home</span>
+        </a>
+        <a href="/dashboard" class="nav-link">
+          <span class="nav-text">Dashboard</span>
+        </a>
+        <a href="/monitor" class="nav-link">
+          <span class="nav-text">Live Monitoring</span>
+        </a>
+        <a href="/alerts" class="nav-link">
+          <span class="nav-text">Alerts</span>
+        </a>
+        <a href="/reports" class="nav-link">
+          <span class="nav-text">Reports</span>
+        </a>
+        {% if current_user and current_user.role == 'admin' %}
+        <a href="/users" class="nav-link">
+          <span class="nav-text">User Management</span>
+        </a>
+        {% endif %}
+        {% if current_user %}
+        <a href="javascript:void(0)" onclick="window.toggleAIChat &amp;&amp; window.toggleAIChat()" class="nav-link">
+          <span class="nav-text">Grid Assistant</span>
+        </a>
+        {% endif %}
+        {% if not current_user %}
+        <a href="/login" class="nav-link">
+          <span class="nav-text">Sign In</span>
+        </a>
+        <a href="/register" class="nav-link">
+          <span class="nav-text">Register</span>
+        </a>
+        {% endif %}
+      </nav>
+      {% if current_user %}
+      <div class="sidebar-user">
+        <div class="user-meta">
+          <span class="user-name">{{ current_user.username }}</span>
+          <span class="user-role-badge {{ current_user.role }}">{{ current_user.role | capitalize }}</span>
+        </div>
+        <form method="POST" action="/logout" style="display:inline;margin:0;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="logout-link" title="Sign out">Logout</button>
+        </form>
+      </div>
+      {% endif %}
+    </aside>
+
+    <main class="main-content">
+      <div class="page">
+        <!-- Hero Section with Centered Title, Subtitle, & Restrained Power-Grid Artwork -->
+        <section class="hero">
+          <div class="hero-bg-artwork" aria-hidden="true">
+            <svg viewBox="0 0 1000 360" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice" class="grid-scene-svg">
+              <defs>
+                <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="360" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#EBF1F7" stop-opacity="0.95" />
+                  <stop offset="65%" stop-color="#F2F6F9" stop-opacity="0.9" />
+                  <stop offset="100%" stop-color="#F5F7FA" stop-opacity="0.98" />
+                </linearGradient>
+                <linearGradient id="terrainGrad" x1="0" y1="260" x2="0" y2="360" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#DCE5ED" stop-opacity="0.5" />
+                  <stop offset="100%" stop-color="#EAF0F6" stop-opacity="0.75" />
+                </linearGradient>
+                <linearGradient id="waveGrad" x1="0" y1="0" x2="1000" y2="0" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#2563A6" stop-opacity="0.1" />
+                  <stop offset="30%" stop-color="#159BB5" stop-opacity="0.5" />
+                  <stop offset="70%" stop-color="#2563A6" stop-opacity="0.45" />
+                  <stop offset="100%" stop-color="#159BB5" stop-opacity="0.1" />
+                </linearGradient>
+              </defs>
+
+              <!-- Sky background -->
+              <rect width="1000" height="360" fill="url(#skyGrad)" />
+
+              <!-- Distant hills / ground horizon -->
+              <path d="M0,295 Q240,275 480,288 T1000,285 L1000,360 L0,360 Z" fill="url(#terrainGrad)" />
+
+              <!-- Distant cloud bank with understated lightning (top right) -->
+              <path d="M760,65 Q785,45 815,50 Q845,38 875,52 Q905,48 920,62 Q935,76 920,88 L755,88 Q742,76 760,65 Z" fill="#D5E1EC" opacity="0.45" />
+              <!-- Distant understated lightning bolt (soft & subtle) -->
+              <path d="M848,74 L838,98 L846,100 L832,130 L852,96 L842,94 Z" fill="#159BB5" opacity="0.32" />
+              <!-- Distant secondary subtle flash -->
+              <path d="M885,78 L878,94 L883,95 L874,116 L887,93 L881,92 Z" fill="#2563A6" opacity="0.22" />
+
+              <!-- Distant Mid-ground Tower at x=520 -->
+              <g stroke="#64748B" stroke-width="1" opacity="0.25">
+                <line x1="510" y1="288" x2="518" y2="200" />
+                <line x1="530" y1="288" x2="522" y2="200" />
+                <line x1="518" y1="200" x2="520" y2="160" />
+                <line x1="522" y1="200" x2="520" y2="160" />
+                <line x1="504" y1="180" x2="536" y2="180" />
+                <line x1="498" y1="202" x2="542" y2="202" />
+                <line x1="492" y1="225" x2="548" y2="225" />
+                <line x1="510" y1="288" x2="522" y2="255" />
+                <line x1="530" y1="288" x2="518" y2="255" />
+                <line x1="518" y1="255" x2="522" y2="225" />
+                <line x1="522" y1="255" x2="518" y2="225" />
+              </g>
+
+              <!-- Main Left Transmission Tower at x=115 -->
+              <g stroke="#2563A6" stroke-width="1.6" opacity="0.45" stroke-linecap="round">
+                <line x1="85" y1="315" x2="110" y2="120" />
+                <line x1="145" y1="315" x2="120" y2="120" />
+                <line x1="110" y1="120" x2="115" y2="55" />
+                <line x1="120" y1="120" x2="115" y2="55" />
+                <line x1="70" y1="135" x2="160" y2="135" stroke-width="1.8" />
+                <line x1="60" y1="170" x2="170" y2="170" stroke-width="1.8" />
+                <line x1="50" y1="205" x2="180" y2="205" stroke-width="1.8" />
+                <line x1="70" y1="135" x2="70" y2="147" stroke="#159BB5" stroke-width="2" />
+                <line x1="160" y1="135" x2="160" y2="147" stroke="#159BB5" stroke-width="2" />
+                <line x1="60" y1="170" x2="60" y2="182" stroke="#159BB5" stroke-width="2" />
+                <line x1="170" y1="170" x2="170" y2="182" stroke="#159BB5" stroke-width="2" />
+                <line x1="50" y1="205" x2="50" y2="217" stroke="#159BB5" stroke-width="2" />
+                <line x1="180" y1="205" x2="180" y2="217" stroke="#159BB5" stroke-width="2" />
+                <line x1="85" y1="315" x2="120" y2="260" stroke-width="1.2" />
+                <line x1="145" y1="315" x2="110" y2="260" stroke-width="1.2" />
+                <line x1="97" y1="260" x2="133" y2="260" stroke-width="1.4" />
+                <line x1="97" y1="260" x2="120" y2="205" stroke-width="1.2" />
+                <line x1="133" y1="260" x2="110" y2="205" stroke-width="1.2" />
+                <line x1="104" y1="205" x2="126" y2="205" stroke-width="1.4" />
+                <line x1="104" y1="205" x2="120" y2="160" stroke-width="1.2" />
+                <line x1="126" y1="205" x2="110" y2="160" stroke-width="1.2" />
+                <line x1="108" y1="160" x2="122" y2="160" stroke-width="1.4" />
+              </g>
+
+              <!-- Main Right Transmission Tower at x=885 -->
+              <g stroke="#2563A6" stroke-width="1.4" opacity="0.38" stroke-linecap="round">
+                <line x1="860" y1="310" x2="880" y2="140" />
+                <line x1="910" y1="310" x2="890" y2="140" />
+                <line x1="880" y1="140" x2="885" y2="85" />
+                <line x1="890" y1="140" x2="885" y2="85" />
+                <line x1="845" y1="150" x2="925" y2="150" stroke-width="1.6" />
+                <line x1="835" y1="180" x2="935" y2="180" stroke-width="1.6" />
+                <line x1="825" y1="210" x2="945" y2="210" stroke-width="1.6" />
+                <line x1="845" y1="150" x2="845" y2="160" stroke="#159BB5" stroke-width="1.8" />
+                <line x1="925" y1="150" x2="925" y2="160" stroke="#159BB5" stroke-width="1.8" />
+                <line x1="835" y1="180" x2="835" y2="190" stroke="#159BB5" stroke-width="1.8" />
+                <line x1="935" y1="180" x2="935" y2="190" stroke="#159BB5" stroke-width="1.8" />
+                <line x1="860" y1="310" x2="890" y2="260" stroke-width="1" />
+                <line x1="910" y1="310" x2="880" y2="260" stroke-width="1" />
+                <line x1="870" y1="260" x2="900" y2="260" stroke-width="1.2" />
+                <line x1="870" y1="260" x2="890" y2="210" stroke-width="1" />
+                <line x1="900" y1="260" x2="880" y2="210" stroke-width="1" />
+              </g>
+
+              <!-- Power Transmission Lines -->
+              <g fill="none">
+                <path d="M115,55 Q500,88 885,85" stroke="#64748B" stroke-width="1" stroke-dasharray="5 3" opacity="0.3" />
+                <path d="M70,147 Q485,215 845,160" stroke="#2563A6" stroke-width="1.5" opacity="0.35" />
+                <path d="M60,182 Q495,245 835,190" stroke="#2563A6" stroke-width="1.5" opacity="0.35" />
+                <path d="M50,217 Q505,270 825,220" stroke="#159BB5" stroke-width="1.5" opacity="0.35" />
+                <path d="M160,147 Q520,218 925,160" stroke="#2563A6" stroke-width="1.4" opacity="0.3" />
+                <path d="M170,182 Q530,248 935,190" stroke="#2563A6" stroke-width="1.4" opacity="0.3" />
+              </g>
+
+              <!-- Subtle Electrical Sine Waves -->
+              <g fill="none">
+                <path d="M0,305 C75,288 125,322 200,305 C275,288 325,322 400,305 C475,288 525,322 600,305 C675,288 725,322 800,305 C875,288 925,322 1000,305" stroke="url(#waveGrad)" stroke-width="2.2" opacity="0.75" />
+                <path d="M0,312 C65,326 135,296 200,312 C265,326 335,296 400,312 C465,326 535,296 600,312 C665,326 735,296 800,312 C865,326 935,296 1000,312" stroke="#159BB5" stroke-width="1.4" stroke-dasharray="4 4" opacity="0.45" />
+              </g>
+            </svg>
+          </div>
+
+          <div class="hero-content">
+            <div class="hero-badge">Smart Grid Monitoring and Analysis</div>
+            <h1 class="hero-title">GridNetX</h1>
+            <p class="hero-subtitle">Smart Grid Analysis and Monitoring System</p>
+            <p class="hero-desc">
+              An engineering mini-project demonstrating simulated smart-grid telemetry monitoring,
+              machine-learning demand forecasting, automated threshold fault alerts, and simulated rooftop solar PV net energy calculations.
+            </p>
+            <div class="hero-actions">
+              {% if current_user %}
+                <a href="/dashboard" class="btn">Live Dashboard &rarr;</a>
+                <a href="/monitor" class="btn btn-outline">Live Monitoring &rarr;</a>
+              {% else %}
+                <a href="/login" class="btn">Sign In &rarr;</a>
+                <a href="/register" class="btn btn-outline">Create Account &rarr;</a>
+              {% endif %}
+            </div>
+          </div>
+        </section>
+
+        <!-- Feature cards -->
+        <section class="features-grid">
+          <div class="feature-card">
+            <h3>Dashboard</h3>
+            <p>Real-time simulated grid metrics with instantaneous voltage, current, active power, frequency, and interactive Chart.js trend curves.</p>
+          </div>
+          <div class="feature-card">
+            <h3>Live Monitoring</h3>
+            <p>Continuous sensor telemetry polling with zone threshold tracking, pause/resume streaming, and tabular inspection.</p>
+          </div>
+          <div class="feature-card">
+            <h3>Area Demand Explorer</h3>
+            <p>Location-based synthetic electricity demand simulation, multi-horizon forecasting, and interactive geographical load mapping.</p>
+          </div>
+          <div class="feature-card">
+            <h3>Alerts</h3>
+            <p>Instantaneous threshold anomaly detection identifying overvoltage and overcurrent conditions with persistent acknowledgments.</p>
+          </div>
+          <div class="feature-card">
+            <h3>Renewable Energy</h3>
+            <p>Rooftop solar PV model simulating diurnal irradiance curves, calculating self-consumption, grid import, and net exports.</p>
+          </div>
+          <div class="feature-card">
+            <h3>Reports</h3>
+            <p>Historical audit trails, automated energy consumption summaries, and direct CSV data export for analytical reporting.</p>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+  {% if current_user %}
+    {% include 'chatbot_widget.html' %}
+    <script src="/static/chatbot.js" defer></script>
+  {% endif %}
+</body>
+</html>

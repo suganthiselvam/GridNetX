@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="GridNetX Fault and Alerts – Threshold-based sensor alerts with acknowledge support.">
+  <title>GridNetX – Fault &amp; Alerts</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <style>
+    .alerts-toolbar { display:flex; gap:.75rem; align-items:center; flex-wrap:wrap; margin-bottom:1.25rem; }
+    .alerts-toolbar select { padding:.4rem .75rem; font-size:.85rem; border-radius:6px;
+                             background:#FFFFFF; color:var(--text-color); border:1px solid var(--border-color); }
+    .ack-all-btn { padding:.4rem .9rem; font-size:.82rem; }
+    .alert-table { width:100%; border-collapse:collapse; font-size:.9rem; }
+    .alert-table th,
+    .alert-table td { padding:.65rem 1rem; text-align:left; border-bottom:1px solid var(--border-subtle); }
+    .alert-table th { color:var(--text-muted); font-size:.78rem; text-transform:uppercase; letter-spacing:.05em; background:#F8FAFC; }
+    .alert-table tr:hover td { background:var(--bg-card-hover); }
+    .alert-table tr.acked td { opacity:.55; }
+    .badge { display:inline-block; padding:.15rem .55rem; border-radius:999px; font-size:.75rem; font-weight:600; }
+    .badge.high   { background:var(--danger-bg);  color:var(--danger-color); border:1px solid var(--danger-border); }
+    .badge.medium { background:var(--warning-bg); color:var(--warning-color); border:1px solid var(--warning-border); }
+    .badge.acked  { background:var(--success-bg); color:var(--success-color); border:1px solid var(--success-border); }
+    .ack-btn { padding:.2rem .6rem; font-size:.78rem; cursor:pointer;
+               background:#FFFFFF; border:1px solid var(--primary-blue); color:var(--primary-blue);
+               border-radius:6px; transition:var(--transition); font-weight:600; }
+    .ack-btn:hover { background:var(--primary-blue); color:#fff; }
+    .stats-row { display:flex; gap:1rem; flex-wrap:wrap; margin-bottom:1.5rem; }
+    .stat-pill { background:#F8FAFC; border-radius:999px; padding:.4rem 1rem;
+                 font-size:.85rem; border:1px solid var(--border-color); color:var(--text-color); }
+    .stat-pill strong { color:var(--primary-blue); }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <a href="/" class="brand-link">
+          <span class="brand-badge">GNX</span>
+          <div class="brand-text">
+            <h2>GridNetX</h2>
+            <span class="brand-sub">Smart Grid Analysis</span>
+          </div>
+        </a>
+      </div>
+      <nav class="sidebar-nav" aria-label="Main Navigation">
+        <a href="/" class="nav-link">
+          <span class="nav-text">Home</span>
+        </a>
+        <a href="/dashboard" class="nav-link">
+          <span class="nav-text">Dashboard</span>
+        </a>
+        <a href="/monitor" class="nav-link">
+          <span class="nav-text">Live Monitoring</span>
+        </a>
+        <a href="/alerts" class="nav-link active">
+          <span class="nav-text">Alerts</span>
+        </a>
+        <a href="/reports" class="nav-link">
+          <span class="nav-text">Reports</span>
+        </a>
+        {% if current_user and current_user.role == 'admin' %}
+        <a href="/users" class="nav-link">
+          <span class="nav-text">User Management</span>
+        </a>
+        {% endif %}
+        {% if current_user %}
+        <a href="javascript:void(0)" onclick="window.toggleAIChat &amp;&amp; window.toggleAIChat()" class="nav-link">
+          <span class="nav-text">Grid Assistant</span>
+        </a>
+        {% endif %}
+        {% if not current_user %}
+        <a href="/login" class="nav-link">
+          <span class="nav-text">Sign In</span>
+        </a>
+        <a href="/register" class="nav-link">
+          <span class="nav-text">Register</span>
+        </a>
+        {% endif %}
+      </nav>
+      {% if current_user %}
+      <div class="sidebar-user">
+        <div class="user-meta">
+          <span class="user-name">{{ current_user.username }}</span>
+          <span class="user-role-badge {{ current_user.role }}">{{ current_user.role | capitalize }}</span>
+        </div>
+        <form method="POST" action="/logout" style="display:inline;margin:0;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="logout-link" title="Sign out">Logout</button>
+        </form>
+      </div>
+      {% endif %}
+    </aside>
+
+    <main class="main-content">
+    <div class="page-wide">
+      <div class="dashboard-header">
+        <h2>Alerts</h2>
+        <div class="meta">
+          <span id="live-badge" class="status online"><span class="dot"></span> Auto-refresh ON</span>
+          <button id="pauseBtn" style="margin-left:.75rem;padding:.35rem .9rem;font-size:.82rem;">Pause</button>
+        </div>
+      </div>
+
+      <!-- Stats pills -->
+      <div class="stats-row" id="stats-row">
+        <div class="stat-pill">Total: <strong id="st-total">0</strong></div>
+        <div class="stat-pill">Unacknowledged: <strong id="st-unack" style="color:var(--danger-color);">0</strong></div>
+        <div class="stat-pill">Acknowledged: <strong id="st-ack" style="color:var(--success-color);">0</strong></div>
+      </div>
+
+      <div class="alerts-toolbar">
+        <label for="filter-sel" style="font-size:.85rem;color:var(--text-muted);">Filter:</label>
+        <select id="filter-sel">
+          <option value="all">All alerts</option>
+          <option value="unacked">Unacknowledged only</option>
+          <option value="acked">Acknowledged only</option>
+        </select>
+        <button class="btn ack-all-btn" id="ack-all-btn">Acknowledge All</button>
+      </div>
+
+      <div id="fetch-err" style="display:none;color:var(--danger-color);font-size:.85rem;margin-bottom:.75rem;">
+        Failed to load alerts. Retrying...
+      </div>
+
+      <div class="chart-container" style="padding:0;overflow:hidden;">
+        <div style="overflow-x:auto;">
+          <table class="alert-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Timestamp</th>
+                <th>Message</th>
+                <th>Severity</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="alerts-tbody">
+              <tr><td colspan="6" style="color:var(--text-muted);text-align:center;padding:2rem;">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+    var paused = false;
+    var timer;
+    var allAlerts = [];
+
+    function severity(msg) {
+      msg = (msg || '').toLowerCase();
+      if (msg.includes('high voltage') || msg.includes('critical')) return 'high';
+      return 'medium';
+    }
+
+    function setText(id, v) { var e = document.getElementById(id); if (e) e.textContent = v; }
+
+    function renderAlerts() {
+      var filter = document.getElementById('filter-sel').value;
+      var data = allAlerts.filter(function(a) {
+        if (filter === 'unacked') return !a.acknowledged;
+        if (filter === 'acked')   return  a.acknowledged;
+        return true;
+      });
+
+      var total = allAlerts.length;
+      var acked = allAlerts.filter(function(a) { return a.acknowledged; }).length;
+      setText('st-total', total);
+      setText('st-ack',   acked);
+      setText('st-unack', total - acked);
+
+      if (!data.length) {
+        document.getElementById('alerts-tbody').innerHTML =
+          '<tr><td colspan="6" style="color:var(--text-muted);text-align:center;padding:2rem;">' +
+          (total === 0 ? 'No alerts recorded yet. Visit the Dashboard to generate data.' : 'No alerts match this filter.') +
+          '</td></tr>';
+        return;
+      }
+
+      var rows = data.map(function(a) {
+        var ts = a.timestamp;
+        if (!ts.endsWith('Z') && !ts.includes('+')) ts += 'Z';
+        var dt  = new Date(ts).toLocaleString();
+        var sev = severity(a.message);
+        var trClass = a.acknowledged ? ' class="acked"' : '';
+        var ackBtn  = a.acknowledged
+          ? '<span class="badge acked">Acknowledged</span>'
+          : '<button class="ack-btn" data-id="' + a.id + '">Acknowledge</button>';
+        return '<tr' + trClass + '>' +
+          '<td>' + a.id + '</td>' +
+          '<td>' + dt  + '</td>' +
+          '<td>' + (a.message || 'Unknown') + '</td>' +
+          '<td><span class="badge ' + sev + '">' + sev.toUpperCase() + '</span></td>' +
+          '<td>' + (a.acknowledged ? '<span style="color:var(--success-color);">Acknowledged</span>' : '<span style="color:var(--warning-color);">Active</span>') + '</td>' +
+          '<td>' + ackBtn + '</td>' +
+          '</tr>';
+      }).join('');
+      document.getElementById('alerts-tbody').innerHTML = rows;
+
+      document.querySelectorAll('.ack-btn').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          var id = parseInt(this.getAttribute('data-id'), 10);
+          var meta = document.querySelector('meta[name="csrf-token"]');
+          var token = meta ? meta.getAttribute('content') : '';
+          fetch('/api/ack_alert/' + id, {
+            method: 'POST',
+            headers: {
+              'X-CSRFToken': token
+            }
+          })
+            .then(function(r) {
+              if (r.status === 403) {
+                alert('Permission denied: Viewer accounts cannot acknowledge alerts.');
+                return null;
+              }
+              if (!r.ok) throw new Error('HTTP ' + r.status);
+              return r.json();
+            })
+            .then(function(res) { if (res) fetchAlerts(); })
+            .catch(function(e) { console.error('Ack error:', e); });
+        });
+      });
+    }
+
+    function fetchAlerts() {
+      if (paused) return;
+      var errEl = document.getElementById('fetch-err');
+      fetch('/api/alerts')
+        .then(function(r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function(data) {
+          if (errEl) errEl.style.display = 'none';
+          allAlerts = data;
+          renderAlerts();
+        })
+        .catch(function(e) {
+          console.error(e);
+          if (errEl) errEl.style.display = 'block';
+        });
+    }
+
+    document.getElementById('pauseBtn').addEventListener('click', function() {
+      paused = !paused;
+      this.textContent = paused ? 'Resume' : 'Pause';
+      var badge = document.getElementById('live-badge');
+      if (badge) {
+        badge.className = paused ? 'status warning' : 'status online';
+        badge.innerHTML = '<span class="dot"></span> ' + (paused ? 'Paused' : 'Auto-refresh ON');
+      }
+    });
+
+    document.getElementById('filter-sel').addEventListener('change', renderAlerts);
+
+    document.getElementById('ack-all-btn').addEventListener('click', function() {
+      var unacked = allAlerts.filter(function(a) { return !a.acknowledged; });
+      if (!unacked.length) return;
+      var meta = document.querySelector('meta[name="csrf-token"]');
+      var token = meta ? meta.getAttribute('content') : '';
+      Promise.all(unacked.map(function(a) {
+        return fetch('/api/ack_alert/' + a.id, {
+          method: 'POST',
+          headers: { 'X-CSRFToken': token }
+        }).then(function(r) {
+          if (r.status === 403) {
+            alert('Permission denied: Viewer accounts cannot acknowledge alerts.');
+            throw new Error('Forbidden');
+          }
+          return r.json();
+        });
+      })).then(fetchAlerts).catch(function(e) { console.error(e); });
+    });
+
+    fetchAlerts();
+    timer = setInterval(fetchAlerts, 5000);
+  })();
+  </script>
+  {% if current_user %}
+    {% include 'chatbot_widget.html' %}
+    <script src="/static/chatbot.js" defer></script>
+  {% endif %}
+</body>
+</html>

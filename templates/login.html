@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="GridNetX – Secure Login">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>GridNetX – Sign In</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    .login-container {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      background: var(--bg-page);
+    }
+    .login-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--border-radius-lg);
+      box-shadow: var(--shadow-md);
+      width: 100%;
+      max-width: 420px;
+      padding: 2.25rem 2rem;
+    }
+    .login-header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+    .login-icon {
+      font-size: 2.5rem;
+      color: var(--primary-blue);
+      margin-bottom: 0.5rem;
+      display: inline-block;
+    }
+    .login-header h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 0.25rem;
+    }
+    .login-header p {
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+    }
+    .form-group {
+      margin-bottom: 1.25rem;
+    }
+    .form-group label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 0.4rem;
+    }
+    .form-group input {
+      width: 100%;
+      padding: 0.7rem 0.85rem;
+      font-size: 0.95rem;
+      border: 1px solid var(--border-color);
+      border-radius: var(--border-radius-sm);
+      background: #FFFFFF;
+      color: var(--text-primary);
+      transition: var(--transition);
+    }
+    .form-group input:focus {
+      outline: none;
+      border-color: var(--primary-blue);
+      box-shadow: 0 0 0 3px rgba(37, 99, 166, 0.12);
+    }
+    .login-error {
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      color: var(--danger-color);
+      padding: 0.75rem 1rem;
+      border-radius: var(--border-radius-sm);
+      font-size: 0.88rem;
+      margin-bottom: 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .login-btn {
+      width: 100%;
+      padding: 0.75rem;
+      font-size: 1rem;
+      font-weight: 600;
+      margin-top: 0.5rem;
+    }
+    .login-footer {
+      text-align: center;
+      margin-top: 1.5rem;
+      font-size: 0.88rem;
+    }
+    .login-footer a {
+      color: var(--primary-blue);
+      text-decoration: none;
+      font-weight: 500;
+    }
+    .login-footer a:hover {
+      text-decoration: underline;
+    }
+    .role-hint {
+      margin-top: 1.5rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border-subtle);
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="login-container">
+    <div class="login-card">
+      <div class="login-header">
+        <div class="brand-badge" style="width:40px;height:40px;font-size:1rem;margin:0 auto 0.5rem;">GNX</div>
+        <h1>GridNetX</h1>
+        <p>Smart Grid Analysis &amp; Access Portal</p>
+      </div>
+
+      {% if error %}
+        <div class="login-error" role="alert">
+          <div>{{ error }}</div>
+        </div>
+      {% endif %}
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, msg in messages %}
+            <div class="login-error" style="{% if category == 'success' %}background:var(--success-bg);color:var(--success-color);border-color:var(--success-border);{% endif %}">
+              <div>{{ msg }}</div>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      <form method="POST" action="/login">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if next_url %}
+          <input type="hidden" name="next" value="{{ next_url }}">
+        {% endif %}
+
+        <div class="form-group">
+          <label for="username">Username</label>
+          <input type="text" id="username" name="username" required autofocus autocomplete="username" placeholder="Enter username">
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" name="password" required autocomplete="current-password" placeholder="Enter password">
+        </div>
+
+        <button type="submit" class="btn login-btn">Sign In &rarr;</button>
+      </form>
+
+      <div class="login-footer">
+        <p style="margin-bottom:0.75rem;font-size:0.9rem;">New user? <a href="/register"><strong>Create an account</strong></a></p>
+        <a href="/">&larr; Return to Home</a>
+      </div>
+
+      <div class="role-hint">
+        <strong>Role Access Levels:</strong><br>
+        &bull; <strong>Administrator:</strong> Full control, system diagnostics &amp; user management.<br>
+        &bull; <strong>Operator:</strong> Live monitoring, forecasting &amp; alert acknowledgements.<br>
+        &bull; <strong>Viewer:</strong> Read-only monitoring and analytical reports.
+      </div>
+    </div>
+  </div>
+</body>
+</html>

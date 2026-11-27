@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>GridNetX – 403 Access Denied</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    .denied-container {
+      min-height: 80vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+    .denied-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--border-radius-lg);
+      box-shadow: var(--shadow-md);
+      padding: 2.5rem 2rem;
+      max-width: 500px;
+      text-align: center;
+    }
+    .denied-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 56px;
+      height: 56px;
+      border-radius: var(--border-radius-sm);
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      color: var(--danger-color);
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      margin-bottom: 1rem;
+    }
+    .denied-card h1 {
+      font-size: 1.6rem;
+      color: var(--text-primary);
+      margin-bottom: 0.5rem;
+    }
+    .denied-card p {
+      font-size: 0.95rem;
+      color: var(--text-secondary);
+      margin-bottom: 1.5rem;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <div class="denied-container">
+    <div class="denied-card">
+      <div class="denied-icon">403</div>
+      <h1>Access Denied (403)</h1>
+      <p>
+        Your current account role (<strong>{{ user_role|capitalize if user_role else 'Unknown' }}</strong>) lacks permission to access this resource.
+        This section is restricted to: <strong>{{ required_roles|join(', ') if required_roles else 'Authorized Personnel' }}</strong>.
+      </p>
+      <div style="display:flex;gap:1rem;justify-content:center;">
+        <a href="/dashboard" class="btn">Go to Dashboard &rarr;</a>
+        <a href="/" class="btn btn-outline">Home</a>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

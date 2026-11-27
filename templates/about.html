@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="GridNetX About – Project description, objectives, and technology stack.">
+  <title>GridNetX – About</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <style>
+    .about-section { margin-bottom:2rem; }
+    .about-section h3 { font-size:1.15rem; color:var(--primary-blue); margin-bottom:.75rem;
+                        padding-bottom:.4rem; border-bottom:1px solid var(--border-color); }
+    .about-section p  { font-size:.95rem; color:var(--text-secondary); line-height:1.75; margin-bottom:.75rem; }
+    .tech-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:1rem; }
+    .tech-card { background:var(--bg-card); border-radius:var(--border-radius);
+                 padding:1rem 1.25rem; border:1px solid var(--border-color); box-shadow:var(--shadow-sm);
+                 transition:var(--transition); }
+    .tech-card:hover { background:var(--bg-card-hover); transform:translateY(-2px); box-shadow:var(--shadow-md); }
+    .tech-card .t-icon { font-size:1.8rem; margin-bottom:.5rem; }
+    .tech-card .t-name { font-weight:600; font-size:.95rem; margin-bottom:.25rem; color:var(--text-primary); }
+    .tech-card .t-desc { font-size:.82rem; color:var(--text-secondary); line-height:1.5; }
+    .obj-list { list-style:none; display:flex; flex-direction:column; gap:.6rem; }
+    .obj-list li { display:flex; gap:.75rem; align-items:flex-start; font-size:.93rem; color:var(--text-secondary); }
+    .obj-list li::before { content:"—"; color:var(--primary-blue); font-weight:700; flex-shrink:0; }
+    .team-box { background:var(--bg-card); border-radius:var(--border-radius);
+                padding:1.25rem 1.5rem; border:1px solid var(--border-color); box-shadow:var(--shadow-sm);
+                font-size:.92rem; color:var(--text-secondary); }
+    .team-box strong { color:var(--text-primary); }
+    .disclaimer { background:var(--warning-bg); border:1px solid var(--warning-border);
+                  border-radius:6px; padding:.8rem 1rem; font-size:.82rem; color:var(--warning-color); }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <a href="/" class="brand-link">
+          <span class="brand-badge">GNX</span>
+          <div class="brand-text">
+            <h2>GridNetX</h2>
+            <span class="brand-sub">Smart Grid Analysis</span>
+          </div>
+        </a>
+      </div>
+      <nav class="sidebar-nav" aria-label="Main Navigation">
+        <a href="/" class="nav-link">
+          <span class="nav-text">Home</span>
+        </a>
+        <a href="/dashboard" class="nav-link">
+          <span class="nav-text">Dashboard</span>
+        </a>
+        <a href="/monitor" class="nav-link">
+          <span class="nav-text">Live Monitoring</span>
+        </a>
+        <a href="/alerts" class="nav-link">
+          <span class="nav-text">Alerts</span>
+        </a>
+        <a href="/reports" class="nav-link">
+          <span class="nav-text">Reports</span>
+        </a>
+        {% if current_user and current_user.role == 'admin' %}
+        <a href="/users" class="nav-link">
+          <span class="nav-text">User Management</span>
+        </a>
+        {% endif %}
+        {% if current_user %}
+        <a href="javascript:void(0)" onclick="window.toggleAIChat &amp;&amp; window.toggleAIChat()" class="nav-link">
+          <span class="nav-text">Grid Assistant</span>
+        </a>
+        {% endif %}
+        {% if not current_user %}
+        <a href="/login" class="nav-link">
+          <span class="nav-text">Sign In</span>
+        </a>
+        <a href="/register" class="nav-link">
+          <span class="nav-text">Register</span>
+        </a>
+        {% endif %}
+      </nav>
+      {% if current_user %}
+      <div class="sidebar-user">
+        <div class="user-meta">
+          <span class="user-name">{{ current_user.username }}</span>
+          <span class="user-role-badge {{ current_user.role }}">{{ current_user.role | capitalize }}</span>
+        </div>
+        <form method="POST" action="/logout" style="display:inline;margin:0;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="logout-link" title="Sign out">Logout</button>
+        </form>
+      </div>
+      {% endif %}
+    </aside>
+
+    <main class="main-content">
+    <div class="page">
+
+      <!-- Hero -->
+      <div style="text-align:center;padding:2rem 1rem 1.5rem;">
+        <div class="brand-badge" style="width:48px;height:48px;font-size:1.1rem;margin:0 auto .75rem;">GNX</div>
+        <h2 style="font-size:2rem;font-weight:700;margin-bottom:.5rem;">GridNetX</h2>
+        <p style="color:var(--text-muted);font-size:1rem;max-width:520px;margin:0 auto;">
+          A college mini-project demonstrating real-time smart grid monitoring, demand forecasting,
+          and fault detection using a Python/Flask web stack.
+        </p>
+        <div style="margin-top:1.25rem;display:flex;gap:.75rem;justify-content:center;flex-wrap:wrap;">
+          <span style="background:hsla(145,65%,50%,.15);color:var(--success-color);
+                       padding:.3rem .85rem;border-radius:999px;font-size:.82rem;font-weight:600;">
+            v1.0 – Academic Demo
+          </span>
+          <span style="background:hsla(200,85%,55%,.15);color:hsl(200,85%,55%);
+                       padding:.3rem .85rem;border-radius:999px;font-size:.82rem;font-weight:600;">
+            Python 3 + Flask
+          </span>
+          <span style="background:hsla(280,70%,60%,.15);color:hsl(280,70%,60%);
+                       padding:.3rem .85rem;border-radius:999px;font-size:.82rem;font-weight:600;">
+            SQLite + SQLAlchemy
+          </span>
+        </div>
+      </div>
+
+      <!-- Disclaimer -->
+      <div class="disclaimer" style="margin-bottom:1.75rem;">
+        <strong>Academic project only.</strong> All sensor data is simulated.
+        GridNetX is not connected to any real power grid or IoT hardware.
+      </div>
+
+      <!-- Project description -->
+      <div class="about-section">
+        <h3>Project Description</h3>
+        <p>
+          GridNetX is a full-stack web application that simulates the core functions of a smart grid
+          monitoring system. It generates synthetic voltage, current, power, frequency, and energy
+          readings, stores them in a local SQLite database via SQLAlchemy, and exposes a REST JSON API
+          consumed by Chart.js dashboards in the browser.
+        </p>
+        <p>
+          The project was built to demonstrate integration between a Python back-end (Flask), a
+          relational database layer (SQLAlchemy/SQLite), interactive data visualisation (Chart.js),
+          and clean modern CSS design.
+        </p>
+      </div>
+
+      <!-- Objectives -->
+      <div class="about-section">
+        <h3>Project Objectives</h3>
+        <ul class="obj-list">
+          <li>Simulate real-time sensor readings for voltage (V), current (A), active power (kW), grid frequency (Hz), and cumulative energy (kWh).</li>
+          <li>Persist readings in SQLite and expose them via a Flask REST API.</li>
+          <li>Detect threshold violations and raise automated alerts stored in the database.</li>
+          <li>Visualise live metrics and trends using Chart.js with no page reload.</li>
+          <li>Forecast near-term power demand using machine learning on recent readings.</li>
+          <li>Allow users to acknowledge alerts and export all data as CSV.</li>
+          <li>Present a responsive, accessible UI consistent across all pages.</li>
+        </ul>
+      </div>
+
+      <!-- Technology stack -->
+      <div class="about-section">
+        <h3>Technology Stack</h3>
+        <div class="tech-grid">
+          <div class="tech-card">
+            <div class="t-name">Python 3 / Flask</div>
+            <div class="t-desc">Back-end web framework handling routing, REST API, and CSV export.</div>
+          </div>
+          <div class="tech-card">
+            <div class="t-name">SQLite + SQLAlchemy</div>
+            <div class="t-desc">Lightweight relational database with ORM for sensor readings and alerts.</div>
+          </div>
+          <div class="tech-card">
+            <div class="t-name">Chart.js 4</div>
+            <div class="t-desc">Interactive line and bar charts for live metrics, trends, and forecasts.</div>
+          </div>
+          <div class="tech-card">
+            <div class="t-name">Vanilla CSS</div>
+            <div class="t-desc">Restrained engineering theme with clean typography and custom properties.</div>
+          </div>
+          <div class="tech-card">
+            <div class="t-name">Vanilla JavaScript</div>
+            <div class="t-desc">Fetch API polling, DOM updates, Chart.js integration, and alert management.</div>
+          </div>
+          <div class="tech-card">
+            <div class="t-name">Google Fonts (Inter)</div>
+            <div class="t-desc">Modern, legible typeface for a professional dashboard aesthetic.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Flask API reference -->
+      <div class="about-section">
+        <h3>API Endpoints</h3>
+        <div style="overflow-x:auto;">
+          <table style="width:100%;border-collapse:collapse;font-size:.88rem;">
+            <thead>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.1);">
+                <th style="padding:.5rem .75rem;text-align:left;color:var(--text-muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;">Method</th>
+                <th style="padding:.5rem .75rem;text-align:left;color:var(--text-muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;">URL</th>
+                <th style="padding:.5rem .75rem;text-align:left;color:var(--text-muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;">Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.05);">
+                <td style="padding:.5rem .75rem;"><code style="color:hsl(145,65%,55%);">GET</code></td>
+                <td style="padding:.5rem .75rem;"><code>/api/data</code></td>
+                <td style="padding:.5rem .75rem;color:var(--text-muted);">Generate &amp; return one new simulated reading with threshold alerts.</td>
+              </tr>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.05);">
+                <td style="padding:.5rem .75rem;"><code style="color:hsl(145,65%,55%);">GET</code></td>
+                <td style="padding:.5rem .75rem;"><code>/api/readings</code></td>
+                <td style="padding:.5rem .75rem;color:var(--text-muted);">Return the last 20 sensor readings from SQLite.</td>
+              </tr>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.05);">
+                <td style="padding:.5rem .75rem;"><code style="color:hsl(145,65%,55%);">GET</code></td>
+                <td style="padding:.5rem .75rem;"><code>/api/alerts</code></td>
+                <td style="padding:.5rem .75rem;color:var(--text-muted);">Return all stored alerts ordered by most recent.</td>
+              </tr>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.05);">
+                <td style="padding:.5rem .75rem;"><code style="color:hsl(200,85%,55%);">POST</code></td>
+                <td style="padding:.5rem .75rem;"><code>/api/ack_alert/&lt;id&gt;</code></td>
+                <td style="padding:.5rem .75rem;color:var(--text-muted);">Mark a specific alert as acknowledged.</td>
+              </tr>
+              <tr>
+                <td style="padding:.5rem .75rem;"><code style="color:hsl(145,65%,55%);">GET</code></td>
+                <td style="padding:.5rem .75rem;"><code>/api/export_csv</code></td>
+                <td style="padding:.5rem .75rem;color:var(--text-muted);">Download all sensor readings as a CSV attachment.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Team / credits -->
+      <div class="team-box">
+        <strong>Academic Context</strong><br>
+        GridNetX was developed as a college mini-project to explore full-stack web development
+        with Python, Flask, SQLite, and modern browser APIs. It is intended for educational
+        demonstration only and is not production-ready software.
+      </div>
+
+    </div>
+  </main>
+  </div>
+  {% if current_user %}
+    {% include 'chatbot_widget.html' %}
+    <script src="/static/chatbot.js" defer></script>
+  {% endif %}
+</body>
+</html>

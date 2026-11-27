@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="GridNetX Area Demand Explorer – Location-based synthetic electricity demand simulation, multi-horizon forecasting, and interactive mapping.">
+  <title>GridNetX – Area Demand Explorer</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <!-- Leaflet Interactive Maps CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <!-- Chart.js for Trend & Forecast Curves -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <style>
+    .search-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--border-radius);
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1.5rem;
+      box-shadow: var(--shadow-sm);
+    }
+    .search-bar-row {
+      display: flex;
+      gap: 0.75rem;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .search-input-wrapper {
+      flex: 1;
+      min-width: 260px;
+      position: relative;
+    }
+    .search-input {
+      width: 100%;
+      padding: 0.7rem 1rem 0.7rem 2.4rem;
+      font-size: 0.95rem;
+      border: 1px solid var(--border-color);
+      border-radius: var(--border-radius-sm);
+      background: #FFFFFF;
+      color: var(--text-primary);
+      transition: var(--transition);
+    }
+    .search-input:focus {
+      outline: none;
+      border-color: var(--primary-blue);
+      box-shadow: 0 0 0 3px rgba(37, 99, 166, 0.12);
+    }
+    .search-icon-inside {
+      position: absolute;
+      left: 0.85rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+      font-size: 1rem;
+    }
+    .search-btn {
+      padding: 0.7rem 1.4rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .quick-chips-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.85rem;
+      flex-wrap: wrap;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+    .chip-btn {
+      background: #EBF3FA;
+      border: 1px solid #D0E2F2;
+      border-radius: 999px;
+      padding: 0.25rem 0.75rem;
+      font-size: 0.8rem;
+      color: var(--primary-blue);
+      cursor: pointer;
+      font-weight: 500;
+      transition: var(--transition);
+    }
+    .chip-btn:hover {
+      background: var(--primary-blue);
+      color: #FFFFFF;
+      border-color: var(--primary-blue);
+    }
+    .candidate-box {
+      margin-top: 1rem;
+      padding: 0.85rem 1rem;
+      background: #F8FAFC;
+      border: 1px dashed var(--border-color);
+      border-radius: var(--border-radius-sm);
+    }
+    .candidate-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 0.5rem;
+    }
+    .candidate-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+    .candidate-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #FFFFFF;
+      border: 1px solid var(--border-color);
+      border-radius: var(--border-radius-sm);
+      padding: 0.5rem 0.85rem;
+      font-size: 0.85rem;
+    }
+    .candidate-info {
+      flex: 1;
+    }
+    .candidate-item strong {
+      color: var(--text-primary);
+    }
+    .candidate-sub {
+      color: var(--text-muted);
+      font-size: 0.78rem;
+    }
+    .candidate-select-btn {
+      background: var(--primary-blue);
+      color: #FFFFFF;
+      border: none;
+      border-radius: var(--border-radius-sm);
+      padding: 0.3rem 0.75rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .candidate-select-btn:hover {
+      opacity: 0.9;
+    }
+
+    /* Synthetic Disclaimer Banner */
+    .synthetic-disclaimer-banner {
+      background: #EBF3FA;
+      border: 1px solid #C8DEF0;
+      border-left: 4px solid var(--primary-blue);
+      border-radius: var(--border-radius-sm);
+      padding: 0.75rem 1rem;
+      font-size: 0.85rem;
+      color: var(--text-primary);
+      margin-bottom: 1.5rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 0.6rem;
+    }
+    .synthetic-disclaimer-banner strong {
+      color: var(--primary-blue);
+    }
+
+    /* Metric Summary Grid */
+    .demand-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .demand-card {
+      background: var(--bg-card);
+      border-radius: var(--border-radius);
+      padding: 1.1rem 1.25rem;
+      border: 1px solid var(--border-color);
+      box-shadow: var(--shadow-sm);
+    }
+    .demand-card .dlabel {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.3rem;
+      font-weight: 600;
+    }
+    .demand-card .dval {
+      font-size: 1.6rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-primary);
+    }
+    .demand-card .dunit {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 0.2rem;
+    }
+    .delta-pill {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.15rem 0.45rem;
+      border-radius: 4px;
+      margin-left: 0.35rem;
+    }
+    .delta-up { background: #FDE8E8; color: #C43D3D; }
+    .delta-down { background: #DEF7EC; color: #21845B; }
+    .delta-flat { background: #EDF2F7; color: #4A5568; }
+
+    .level-badge {
+      display: inline-block;
+      padding: 0.2rem 0.65rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #FFFFFF;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    /* Map & Chart Dual Grid */
+    .map-chart-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    @media (max-width: 960px) {
+      .map-chart-row {
+        grid-template-columns: 1fr;
+      }
+    }
+    .panel-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--border-radius);
+      padding: 1.25rem;
+      box-shadow: var(--shadow-sm);
+    }
+    .panel-box h3 {
+      font-size: 1rem;
+      color: var(--text-primary);
+      margin-bottom: 0.75rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    #demandMap {
+      width: 100%;
+      height: 340px;
+      border-radius: var(--border-radius-sm);
+      border: 1px solid var(--border-color);
+      z-index: 1;
+    }
+    .chart-container-box {
+      position: relative;
+      height: 340px;
+    }
+    .attribution-text {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-top: 0.5rem;
+      text-align: right;
+    }
+    .attribution-text a {
+      color: var(--primary-blue);
+      text-decoration: none;
+    }
+    .attribution-text a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <a href="/" class="brand-link">
+          <span class="brand-badge">GNX</span>
+          <div class="brand-text">
+            <h2>GridNetX</h2>
+            <span class="brand-sub">Smart Grid Analysis</span>
+          </div>
+        </a>
+      </div>
+      <nav class="sidebar-nav" aria-label="Main Navigation">
+        <a href="/" class="nav-link">
+          <span class="nav-text">Home</span>
+        </a>
+        <a href="/dashboard" class="nav-link">
+          <span class="nav-text">Dashboard</span>
+        </a>
+        <a href="/monitor" class="nav-link">
+          <span class="nav-text">Live Monitoring</span>
+        </a>
+        <a href="/prediction" class="nav-link active">
+          <span class="nav-text">Area Demand Explorer</span>
+        </a>
+        <a href="/alerts" class="nav-link">
+          <span class="nav-text">Alerts</span>
+        </a>
+        <a href="/reports" class="nav-link">
+          <span class="nav-text">Reports</span>
+        </a>
+        {% if current_user and current_user.role == 'admin' %}
+        <a href="/users" class="nav-link">
+          <span class="nav-text">User Management</span>
+        </a>
+        {% endif %}
+        {% if current_user %}
+        <a href="javascript:void(0)" onclick="window.toggleAIChat &amp;&amp; window.toggleAIChat()" class="nav-link">
+          <span class="nav-text">Grid Assistant</span>
+        </a>
+        {% endif %}
+        {% if not current_user %}
+        <a href="/login" class="nav-link">
+          <span class="nav-text">Sign In</span>
+        </a>
+        <a href="/register" class="nav-link">
+          <span class="nav-text">Register</span>
+        </a>
+        {% endif %}
+      </nav>
+      {% if current_user %}
+      <div class="sidebar-user">
+        <div class="user-meta">
+          <span class="user-name">{{ current_user.username }}</span>
+          <span class="user-role-badge {{ current_user.role }}">{{ current_user.role | capitalize }}</span>
+        </div>
+        <form method="POST" action="/logout" style="display:inline;margin:0;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="logout-link" title="Sign out">Logout</button>
+        </form>
+      </div>
+      {% endif %}
+    </aside>
+
+    <main class="main-content">
+      <div class="page-wide">
+        <!-- Page Header -->
+        <div class="dashboard-header">
+          <div>
+            <h2>Area Demand Explorer</h2>
+            <p style="font-size:0.86rem;color:var(--text-secondary);margin-top:0.25rem;">
+              Location-based synthetic electricity demand simulation, multi-horizon projections, and geographical load monitoring.
+            </p>
+          </div>
+          <div class="meta">
+            <span class="status online"><span class="dot"></span> Simulation Ready</span>
+            <button id="refreshForecastBtn" class="btn btn-outline" style="margin-left:.75rem;padding:.35rem .9rem;font-size:.82rem;">Refresh</button>
+          </div>
+        </div>
+
+        <!-- Mandatory Explicit Disclaimer Banner -->
+        <div class="synthetic-disclaimer-banner" role="region" aria-label="Simulation Notice">
+          <span class="disclaimer-badge">Notice:</span>
+          <div>
+            <strong>Synthetic demand estimate &mdash; not real electricity consumption.</strong>
+            <div style="font-size:0.82rem;color:var(--text-secondary);margin-top:0.15rem;">
+              All demand values, trends, and projections are synthetic models generated for academic demonstration and simulation.
+              Values do not represent measured utility meter data, official energy statistics, or physical grid telemetry.
+            </div>
+          </div>
+        </div>
+
+        <!-- Location Search Card -->
+        <section class="search-card" aria-label="Location Search">
+          <form id="locationSearchForm" onsubmit="event.preventDefault(); window.performLocationSearch();">
+            <div class="search-bar-row">
+              <div class="search-input-wrapper">
+                <input type="text" id="locationInput" class="search-input" placeholder="Search any city, town, or locality (e.g. Dharmapuri, Tiruchengode, Salem, Coimbatore)..." required autocomplete="off">
+              </div>
+              <button type="submit" id="searchSubmitBtn" class="btn search-btn">Search Area</button>
+            </div>
+          </form>
+
+          <!-- Quick Suggestion Chips -->
+          <div class="quick-chips-row">
+            <span>Quick demo areas:</span>
+            <button type="button" class="chip-btn" onclick="window.selectDemoArea('Dharmapuri')">Dharmapuri</button>
+            <button type="button" class="chip-btn" onclick="window.selectDemoArea('Tiruchengode')">Tiruchengode</button>
+            <button type="button" class="chip-btn" onclick="window.selectDemoArea('Salem')">Salem</button>
+            <button type="button" class="chip-btn" onclick="window.selectDemoArea('Coimbatore')">Coimbatore</button>
+            <button type="button" class="chip-btn" onclick="window.selectDemoArea('Chennai')">Chennai</button>
+            <button type="button" class="chip-btn" onclick="window.selectDemoArea('Erode')">Erode</button>
+          </div>
+
+          <!-- Ambiguous Candidate Selector Container -->
+          <div id="candidateContainer" class="candidate-box" style="display:none;">
+            <div class="candidate-title">Multiple locations match your search. Select your intended area:</div>
+            <div id="candidateList" class="candidate-list"></div>
+          </div>
+
+          <!-- Error Alert Banner -->
+          <div id="searchErrorBanner" style="display:none;margin-top:1rem;background:#FDE8E8;border:1px solid #F8B4B4;border-radius:var(--border-radius-sm);padding:0.65rem 1rem;color:#C43D3D;font-size:0.85rem;">
+            <span id="searchErrorMessage">Error message</span>
+            <button type="button" onclick="window.performLocationSearch()" style="margin-left:0.75rem;padding:0.2rem 0.5rem;font-size:0.78rem;cursor:pointer;">Retry</button>
+          </div>
+        </section>
+
+        <!-- Metric Summary Cards -->
+        <section class="demand-grid" aria-label="Demand Metrics">
+          <div class="demand-card">
+            <div class="dlabel">Monitored Location</div>
+            <div class="dval" style="font-size:1.35rem;" id="card-loc-name">Dharmapuri</div>
+            <div class="dunit" id="card-loc-sub">Dharmapuri, Tamil Nadu, India</div>
+          </div>
+
+          <div class="demand-card">
+            <div class="dlabel">Current Simulated Demand</div>
+            <div class="dval"><span id="card-current-demand">---</span> <span style="font-size:1rem;font-weight:400;color:var(--text-muted);">kW</span></div>
+            <div class="dunit">
+              Level: <span id="card-level-badge" class="level-badge" style="background:#21845B;">Loading</span>
+            </div>
+          </div>
+
+          <div class="demand-card">
+            <div class="dlabel">+15 Min Projection</div>
+            <div class="dval"><span id="card-15m-val">---</span> <span style="font-size:1rem;font-weight:400;color:var(--text-muted);">kW</span></div>
+            <div class="dunit">
+              Delta: <span id="card-15m-delta" class="delta-pill delta-flat">---</span>
+            </div>
+          </div>
+
+          <div class="demand-card">
+            <div class="dlabel">+30 Min Projection</div>
+            <div class="dval"><span id="card-30m-val">---</span> <span style="font-size:1rem;font-weight:400;color:var(--text-muted);">kW</span></div>
+            <div class="dunit">
+              Delta: <span id="card-30m-delta" class="delta-pill delta-flat">---</span>
+            </div>
+          </div>
+
+          <div class="demand-card">
+            <div class="dlabel">+60 Min Projection</div>
+            <div class="dval"><span id="card-60m-val">---</span> <span style="font-size:1rem;font-weight:400;color:var(--text-muted);">kW</span></div>
+            <div class="dunit">
+              Delta: <span id="card-60m-delta" class="delta-pill delta-flat">---</span>
+            </div>
+          </div>
+
+          <div class="demand-card">
+            <div class="dlabel">Model Status &amp; Time</div>
+            <div class="dval" style="font-size:1.15rem;color:var(--primary-blue);" id="card-timestamp">--:--:--</div>
+            <div class="dunit" id="card-coord-info">Lat: -- &bull; Lon: --</div>
+          </div>
+        </section>
+
+        <!-- Interactive Map & Chart Row -->
+        <section class="map-chart-row">
+          <!-- Left: Leaflet Interactive Map -->
+          <div class="panel-box">
+            <h3>
+              <span>Area Demand Geo-Map</span>
+              <span id="mapDemandTag" style="font-size:0.8rem;color:var(--text-muted);font-weight:normal;">Leaflet &bull; OpenStreetMap</span>
+            </h3>
+            <div id="demandMap"></div>
+            <div class="attribution-text">
+              Map data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors &bull; Geocoding via Nominatim
+            </div>
+          </div>
+
+          <!-- Right: Chart.js Timeseries Curve -->
+          <div class="panel-box">
+            <h3>
+              <span>Historical Trend &amp; Forecast Curve</span>
+              <span style="font-size:0.8rem;color:var(--text-muted);font-weight:normal;">2h History + 60m Horizons</span>
+            </h3>
+            <div class="chart-container-box">
+              <canvas id="locationDemandChart"></canvas>
+            </div>
+            <div class="attribution-text">
+              Thresholds: Low (&lt;500 kW) &bull; Moderate (500&ndash;1200 kW) &bull; High (&gt;1200 kW)
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    var mapInstance = null;
+    var mapMarker = null;
+    var mapCircle = null;
+    var demandChartInstance = null;
+    var currentLocation = {
+      name: 'Dharmapuri',
+      lat: 12.1456,
+      lon: 78.1132,
+      display_name: 'Dharmapuri, Dharmapuri District, Tamil Nadu, India',
+      district: 'Dharmapuri District',
+      state: 'Tamil Nadu'
+    };
+
+    function initMap(lat, lon, name, demandKw, level) {
+      var mapContainer = document.getElementById('demandMap');
+      if (!mapContainer) return;
+
+      if (!mapInstance) {
+        mapInstance = L.map('demandMap').setView([lat, lon], 12);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 18,
+          attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(mapInstance);
+      } else {
+        mapInstance.setView([lat, lon], 12);
+      }
+
+      var color = (level === 'High') ? '#C43D3D' : (level === 'Moderate' ? '#C88719' : '#21845B');
+
+      if (mapMarker) mapInstance.removeLayer(mapMarker);
+      if (mapCircle) mapInstance.removeLayer(mapCircle);
+
+      mapMarker = L.marker([lat, lon]).addTo(mapInstance);
+      mapMarker.bindPopup(
+        '<strong>' + name + '</strong><br>' +
+        'Simulated Demand: <strong>' + demandKw.toFixed(2) + ' kW</strong><br>' +
+        'Demand Level: <span style="font-weight:bold;color:' + color + ';">' + level + '</span><br>' +
+        '<small style="color:#666;">Synthetic estimate</small>'
+      ).openPopup();
+
+      mapCircle = L.circle([lat, lon], {
+        color: color,
+        fillColor: color,
+        fillOpacity: 0.15,
+        radius: 3500
+      }).addTo(mapInstance);
+    }
+
+    function initChart(historyPoints, forecastPoints) {
+      var ctx = document.getElementById('locationDemandChart');
+      if (!ctx) return;
+
+      var labels = [];
+      var histData = [];
+      var foreData = [];
+
+      historyPoints.forEach(function (pt) {
+        labels.push(pt.timestamp);
+        histData.push(pt.demand_kw);
+        foreData.push(null);
+      });
+
+      // Connect forecast line from current point
+      var lastHistVal = historyPoints[historyPoints.length - 1].demand_kw;
+      foreData[foreData.length - 1] = lastHistVal;
+
+      forecastPoints.forEach(function (pt) {
+        labels.push(pt.timestamp + ' (' + pt.step_label + ')');
+        histData.push(null);
+        foreData.push(pt.demand_kw);
+      });
+
+      if (demandChartInstance) {
+        demandChartInstance.destroy();
+      }
+
+      demandChartInstance = new Chart(ctx.getContext('2d'), {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: 'Historical Synthetic Demand (kW)',
+              data: histData,
+              borderColor: '#2563A6',
+              backgroundColor: 'rgba(37, 99, 166, 0.12)',
+              fill: true,
+              tension: 0.35,
+              pointRadius: 4,
+              pointBackgroundColor: '#2563A6'
+            },
+            {
+              label: 'Forecast Projection (kW)',
+              data: foreData,
+              borderColor: '#159BB5',
+              backgroundColor: 'rgba(21, 155, 181, 0.1)',
+              borderDash: [6, 4],
+              fill: true,
+              tension: 0.35,
+              pointRadius: 5,
+              pointBackgroundColor: '#159BB5'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          scales: {
+            x: {
+              grid: { color: 'rgba(0,0,0,0.05)' },
+              ticks: { font: { size: 11 } }
+            },
+            y: {
+              title: { display: true, text: 'Demand (kW)' },
+              grid: { color: 'rgba(0,0,0,0.05)' },
+              ticks: { font: { size: 11 } }
+            }
+          },
+          plugins: {
+            legend: { position: 'top' },
+            tooltip: {
+              callbacks: {
+                label: function (context) {
+                  var v = context.parsed.y;
+                  return context.dataset.label + ': ' + (v !== null ? v.toFixed(2) + ' kW' : '---');
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function formatDeltaBadge(deltaPct) {
+      var sign = deltaPct >= 0 ? '+' : '';
+      var cls = deltaPct > 0.05 ? 'delta-up' : (deltaPct < -0.05 ? 'delta-down' : 'delta-flat');
+      return '<span class="delta-pill ' + cls + '">' + sign + deltaPct.toFixed(2) + '%</span>';
+    }
+
+    function updateDashboardUI(profile) {
+      if (!profile || profile.status !== 'success') return;
+
+      var loc = profile.location;
+      var cur = profile.current_demand_kw;
+      var level = profile.demand_level;
+
+      document.getElementById('card-loc-name').textContent = loc.name;
+      document.getElementById('card-loc-sub').textContent = loc.display_name || (loc.district + ', ' + loc.state);
+      document.getElementById('card-current-demand').textContent = cur.toFixed(2);
+
+      var badge = document.getElementById('card-level-badge');
+      badge.textContent = level + ' Demand';
+      badge.style.background = profile.demand_badge_color || '#21845B';
+
+      var f15 = profile.forecasts['15m'];
+      var f30 = profile.forecasts['30m'];
+      var f60 = profile.forecasts['60m'];
+
+      document.getElementById('card-15m-val').textContent = f15.demand_kw.toFixed(2);
+      document.getElementById('card-15m-delta').innerHTML = formatDeltaBadge(f15.delta_pct);
+
+      document.getElementById('card-30m-val').textContent = f30.demand_kw.toFixed(2);
+      document.getElementById('card-30m-delta').innerHTML = formatDeltaBadge(f30.delta_pct);
+
+      document.getElementById('card-60m-val').textContent = f60.demand_kw.toFixed(2);
+      document.getElementById('card-60m-delta').innerHTML = formatDeltaBadge(f60.delta_pct);
+
+      document.getElementById('card-timestamp').textContent = profile.updated_at.replace(' UTC', '');
+      document.getElementById('card-coord-info').textContent = 'Lat: ' + loc.lat.toFixed(3) + '° • Lon: ' + loc.lon.toFixed(3) + '°';
+
+      // Update Map & Chart
+      initMap(loc.lat, loc.lon, loc.name, cur, level);
+      initChart(profile.timeseries.history, profile.timeseries.forecast);
+    }
+
+    function fetchLocationDemand(locationObj) {
+      var url = '/api/location/demand?' + new URLSearchParams({
+        name: locationObj.name,
+        lat: locationObj.lat,
+        lon: locationObj.lon,
+        display_name: locationObj.display_name || locationObj.name,
+        district: locationObj.district || '',
+        state: locationObj.state || ''
+      });
+
+      fetch(url)
+        .then(function (r) {
+          if (!r.ok) throw new Error('Failed to generate demand profile (HTTP ' + r.status + ')');
+          return r.json();
+        })
+        .then(function (profile) {
+          currentLocation = locationObj;
+          updateDashboardUI(profile);
+          document.getElementById('candidateContainer').style.display = 'none';
+          document.getElementById('searchErrorBanner').style.display = 'none';
+        })
+        .catch(function (err) {
+          console.error('Demand generation error:', err);
+          showSearchError('Unable to generate demand profile: ' + err.message);
+        });
+    }
+
+    function showSearchError(msg) {
+      var banner = document.getElementById('searchErrorBanner');
+      var text = document.getElementById('searchErrorMessage');
+      if (banner && text) {
+        text.textContent = msg;
+        banner.style.display = 'block';
+      }
+    }
+
+    window.performLocationSearch = function () {
+      var input = document.getElementById('locationInput');
+      var q = input ? input.value.trim() : '';
+      if (!q) return;
+
+      var btn = document.getElementById('searchSubmitBtn');
+      if (btn) btn.textContent = 'Searching...';
+
+      document.getElementById('searchErrorBanner').style.display = 'none';
+      document.getElementById('candidateContainer').style.display = 'none';
+
+      fetch('/api/location/search?q=' + encodeURIComponent(q))
+        .then(function (r) {
+          if (!r.ok) {
+            return r.json().then(function (j) { throw new Error(j.message || 'Geocoding failed'); });
+          }
+          return r.json();
+        })
+        .then(function (data) {
+          if (btn) btn.textContent = 'Search Area';
+          var results = data.results || [];
+          if (results.length === 0) {
+            showSearchError("No location found matching '" + q + "'. Please verify spelling or try a nearby city.");
+            return;
+          }
+
+          if (results.length === 1) {
+            fetchLocationDemand(results[0]);
+          } else {
+            // Render selectable candidates
+            renderCandidates(results);
+            // Default to top candidate
+            fetchLocationDemand(results[0]);
+          }
+        })
+        .catch(function (err) {
+          if (btn) btn.textContent = 'Search Area';
+          showSearchError(err.message || 'Geocoding service unavailable.');
+        });
+    };
+
+    function renderCandidates(candidates) {
+      var container = document.getElementById('candidateContainer');
+      var list = document.getElementById('candidateList');
+      if (!container || !list) return;
+
+      list.innerHTML = '';
+      candidates.forEach(function (c, idx) {
+        var item = document.createElement('div');
+        item.className = 'candidate-item';
+
+        var info = document.createElement('div');
+        info.className = 'candidate-info';
+        info.innerHTML = '<strong>' + (c.name || c.locality) + '</strong> &mdash; ' +
+          '<span class="candidate-sub">' + (c.display_name || (c.district + ', ' + c.state + ', ' + c.country)) + '</span>';
+
+        var pickBtn = document.createElement('button');
+        pickBtn.type = 'button';
+        pickBtn.className = 'candidate-select-btn';
+        pickBtn.textContent = 'Select Area';
+        pickBtn.onclick = function () {
+          fetchLocationDemand(c);
+        };
+
+        item.appendChild(info);
+        item.appendChild(pickBtn);
+        list.appendChild(item);
+      });
+
+      container.style.display = 'block';
+    }
+
+    window.selectDemoArea = function (placeName) {
+      var input = document.getElementById('locationInput');
+      if (input) input.value = placeName;
+      window.performLocationSearch();
+    };
+
+    document.getElementById('refreshForecastBtn').addEventListener('click', function () {
+      fetchLocationDemand(currentLocation);
+    });
+
+    // Initial load: Dharmapuri
+    fetchLocationDemand(currentLocation);
+  })();
+  </script>
+
+  {% if current_user %}
+    {% include 'chatbot_widget.html' %}
+    <script src="/static/chatbot.js" defer></script>
+  {% endif %}
+</body>
+</html>

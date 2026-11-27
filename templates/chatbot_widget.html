@@ -1,0 +1,60 @@
+<!-- GridNetX Assistant Floating Widget -->
+<div id="aiChatWidget" class="ai-widget-container" aria-label="GridNetX Operations Assistant">
+  <!-- Floating Launch Button -->
+  <button id="aiChatToggleBtn" class="ai-chat-pill-btn" type="button" aria-expanded="false" aria-controls="aiChatPanel" title="Open GridNetX Assistant">
+    <span class="ai-pill-text">Grid Assistant</span>
+  </button>
+
+  <!-- Slide-out Chat Panel -->
+  <aside id="aiChatPanel" class="ai-chat-panel" style="display:none;" aria-hidden="true">
+    <div class="ai-chat-header">
+      <div class="ai-header-info">
+        <span class="ai-header-badge">GNX</span>
+        <div>
+          <h3 class="ai-header-title">GridNetX Assistant</h3>
+          <span class="ai-header-sub">Operational Advisor &bull; {{ current_user.role|capitalize if current_user else 'Guest' }}</span>
+        </div>
+      </div>
+      <button id="aiChatCloseBtn" class="ai-close-btn" type="button" aria-label="Close Assistant">&times;</button>
+    </div>
+
+    <!-- Suggested Quick Queries -->
+    <div class="ai-quick-topics">
+      <span class="ai-topics-label">Quick topics:</span>
+      <div class="ai-chips-list">
+        <button type="button" class="ai-chip" data-query="What is the demand in Dharmapuri?">Dharmapuri Demand</button>
+        <button type="button" class="ai-chip" data-query="Predict demand in Salem after 30 minutes">Salem Forecast</button>
+        <button type="button" class="ai-chip" data-query="Compare Dharmapuri and Tiruchengode">Compare Areas</button>
+        <button type="button" class="ai-chip" data-query="Why is simulated demand higher in the evening?">Evening Peak Demand</button>
+        <button type="button" class="ai-chip" data-query="Explain current grid readings">Grid Telemetry</button>
+        <button type="button" class="ai-chip" data-query="Summarize active alerts">Fault Alerts</button>
+        <button type="button" class="ai-chip" data-query="What is the solar generation status?">Solar PV</button>
+        <button type="button" class="ai-chip" data-query="Give me energy saving recommendations">Efficiency Advisory</button>
+      </div>
+    </div>
+
+    <!-- Chat Message Log -->
+    <div id="aiChatMessages" class="ai-chat-messages" role="log" aria-live="polite">
+      <div class="ai-msg ai-msg-bot">
+        <div class="ai-msg-avatar">GNX</div>
+        <div class="ai-msg-bubble">
+          <strong>Hello {{ current_user.username if current_user else 'Engineer' }},</strong>
+          <p>I am your local GridNetX operations assistant. I can report simulated electrical telemetry (voltage, current, active power, and frequency), summarize system alerts, explain the 5-minute load forecast, and analyze solar self-consumption estimates.</p>
+          <p class="ai-msg-hint">Select a topic above or enter an operational query below.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Visible Mandatory Disclaimer -->
+    <div class="ai-chat-disclaimer">
+      <span class="disclaimer-badge">Notice:</span>
+      <span>Informational only. Telemetry, solar flow, and area demand values are synthetic models and not physical grid measurements.</span>
+    </div>
+
+    <!-- Input Form -->
+    <form id="aiChatForm" class="ai-chat-input-form" onsubmit="window.handleAIChatSubmit && window.handleAIChatSubmit(event)">
+      <input type="text" id="aiChatInput" class="ai-chat-input" placeholder="Ask about voltage, alerts, load forecast..." autocomplete="off" required maxlength="300">
+      <button type="submit" id="aiChatSendBtn" class="ai-chat-send-btn" title="Send message">Send &rarr;</button>
+    </form>
+  </aside>
+</div>

@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="GridNetX Administration – User Management & Role-Based Access Control.">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>GridNetX – User Management</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    .users-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .users-grid-layout {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .users-grid-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+    .user-form-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--border-radius);
+      padding: 1.5rem;
+      box-shadow: var(--shadow-sm);
+    }
+    .user-form-card h3 {
+      font-size: 1.1rem;
+      margin-bottom: 1rem;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .action-btn-sm {
+      padding: 0.25rem 0.65rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      border-radius: 4px;
+      transition: var(--transition);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+    .btn-toggle-disable {
+      background: #FDF2F2;
+      color: var(--danger-color);
+      border: 1px solid var(--danger-border);
+    }
+    .btn-toggle-disable:hover {
+      background: var(--danger-color);
+      color: #FFFFFF;
+    }
+    .btn-toggle-enable {
+      background: #E8F5EE;
+      color: var(--success-color);
+      border: 1px solid var(--success-border);
+    }
+    .btn-toggle-enable:hover {
+      background: var(--success-color);
+      color: #FFFFFF;
+    }
+    .btn-reset-pw {
+      background: #EBF3FA;
+      color: var(--primary-blue);
+      border: 1px solid #D0E2F2;
+    }
+    .btn-reset-pw:hover {
+      background: var(--primary-blue);
+      color: #FFFFFF;
+    }
+    .badge.admin {
+      background: #EBF3FA;
+      color: var(--primary-blue);
+      border: 1px solid #D0E2F2;
+    }
+    .badge.operator {
+      background: #FEF7EA;
+      color: var(--warning-color);
+      border: 1px solid var(--warning-border);
+    }
+    .badge.viewer {
+      background: #F1F5F9;
+      color: var(--text-secondary);
+      border: 1px solid #CBD5E1;
+    }
+    .badge.active-status {
+      background: #E8F5EE;
+      color: var(--success-color);
+      border: 1px solid var(--success-border);
+    }
+    .badge.disabled-status {
+      background: #FDF2F2;
+      color: var(--danger-color);
+      border: 1px solid var(--danger-border);
+    }
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(4px);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+    .modal-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border-color);
+      border-radius: var(--border-radius-lg);
+      padding: 2rem;
+      max-width: 440px;
+      width: 100%;
+      box-shadow: var(--shadow-lg);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <a href="/" class="brand-link">
+          <span class="brand-badge">GNX</span>
+          <div class="brand-text">
+            <h2>GridNetX</h2>
+            <span class="brand-sub">Smart Grid Analysis</span>
+          </div>
+        </a>
+      </div>
+      <nav class="sidebar-nav" aria-label="Main Navigation">
+        <a href="/" class="nav-link">
+          <span class="nav-text">Home</span>
+        </a>
+        <a href="/dashboard" class="nav-link">
+          <span class="nav-text">Dashboard</span>
+        </a>
+        <a href="/monitor" class="nav-link">
+          <span class="nav-text">Live Monitoring</span>
+        </a>
+        <a href="/alerts" class="nav-link">
+          <span class="nav-text">Alerts</span>
+        </a>
+        <a href="/reports" class="nav-link">
+          <span class="nav-text">Reports</span>
+        </a>
+        {% if current_user and current_user.role == 'admin' %}
+          <a href="/users" class="nav-link active">
+            <span class="nav-text">User Management</span>
+          </a>
+        {% endif %}
+        {% if current_user %}
+        <a href="javascript:void(0)" onclick="window.toggleAIChat &amp;&amp; window.toggleAIChat()" class="nav-link">
+          <span class="nav-text">Grid Assistant</span>
+        </a>
+        {% endif %}
+        {% if not current_user %}
+        <a href="/login" class="nav-link">
+          <span class="nav-text">Sign In</span>
+        </a>
+        <a href="/register" class="nav-link">
+          <span class="nav-text">Register</span>
+        </a>
+        {% endif %}
+      </nav>
+
+      {% if current_user %}
+        <div class="sidebar-user">
+          <div class="user-meta">
+            <span class="user-name">{{ current_user.username }}</span>
+            <span class="badge user-role-badge {{ current_user.role }}">{{ current_user.role|capitalize }}</span>
+          </div>
+          <form method="POST" action="/logout" style="display:inline;margin:0;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="logout-link" title="Sign out">Logout</button>
+          </form>
+        </div>
+      {% endif %}
+    </aside>
+
+    <main class="main-content">
+      <div class="page page-wide">
+        <div class="users-header">
+          <div>
+            <h2>User Management &amp; Access Control</h2>
+            <p style="color:var(--text-secondary);font-size:0.9rem;margin-top:0.25rem;">
+              Admin-level provisioning: manage system operator credentials, define role permissions, and maintain security auditability.
+            </p>
+          </div>
+        </div>
+
+        <div id="statusAlert" style="display:none;padding:0.75rem 1rem;border-radius:6px;margin-bottom:1.25rem;font-size:0.9rem;"></div>
+
+        <div class="users-grid-layout">
+          <!-- Users Table -->
+          <div class="chart-container" style="overflow-x:auto;">
+            <h3 style="margin-bottom:1rem;color:var(--text-primary);">Registered Accounts ({{ users|length }})</h3>
+            <table class="alert-table">
+              <thead>
+                <tr>
+                  <th>Username</th>
+                  <th>Role</th>
+                  <th>Email</th>
+                  <th>Status</th>
+                  <th>Created</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for u in users %}
+                  <tr>
+                    <td>
+                      <strong>{{ u.username }}</strong>
+                      {% if u.id == current_user.id %}
+                        <span style="font-size:0.75rem;color:var(--primary-blue);margin-left:0.35rem;">(You)</span>
+                      {% endif %}
+                    </td>
+                    <td>
+                      <span class="badge {{ u.role }}">{{ u.role|capitalize }}</span>
+                    </td>
+                    <td style="font-size:0.82rem;">
+                      {% if u.email %}
+                        <span title="{{ u.email }}">{{ u.email }}</span>
+                      {% else %}
+                        <span style="color:var(--text-secondary);font-style:italic;">Not set</span>
+                      {% endif %}
+                      <button type="button" class="action-btn-sm btn-reset-pw" style="margin-left:0.4rem;padding:0.15rem 0.5rem;font-size:0.72rem;" onclick="openEmailModal({{ u.id }}, '{{ u.username }}', '{{ u.email or '' }}')">
+                        Edit
+                      </button>
+                    </td>
+                    <td>
+                      {% if u.is_active %}
+                        <span class="badge active-status">Active</span>
+                      {% else %}
+                        <span class="badge disabled-status">Disabled</span>
+                      {% endif %}
+                    </td>
+                    <td style="color:var(--text-secondary);font-size:0.82rem;">
+                      {{ u.created_at.strftime('%Y-%m-%d %H:%M') if u.created_at else '—' }}
+                    </td>
+                    <td>
+                      <div style="display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap;">
+                        <button type="button" class="action-btn-sm btn-reset-pw" onclick="openResetModal({{ u.id }}, '{{ u.username }}')">
+                          Key Reset
+                        </button>
+                        {% if u.id != current_user.id %}
+                          {% if u.is_active %}
+                            <button type="button" class="action-btn-sm btn-toggle-disable" onclick="toggleStatus({{ u.id }}, false)">
+                              Disable
+                            </button>
+                          {% else %}
+                            <button type="button" class="action-btn-sm btn-toggle-enable" onclick="toggleStatus({{ u.id }}, true)">
+                              Enable
+                            </button>
+                          {% endif %}
+                        {% else %}
+                          <span style="font-size:0.75rem;color:var(--text-secondary);">Protected</span>
+                        {% endif %}
+                      </div>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Add User Form -->
+          <div class="user-form-card">
+            <h3>Create New User</h3>
+            <form id="createUserForm" onsubmit="handleCreateUser(event)">
+              <div>
+                <label for="new_username" style="display:block;font-size:0.82rem;font-weight:600;margin-bottom:0.3rem;">Username</label>
+                <input type="text" id="new_username" name="username" required placeholder="e.g. operator_zone1" style="width:100%;">
+              </div>
+
+              <div>
+                <label for="new_password" style="display:block;font-size:0.82rem;font-weight:600;margin-bottom:0.3rem;">Initial Password</label>
+                <input type="password" id="new_password" name="password" required placeholder="Min 8 characters" style="width:100%;">
+              </div>
+
+              <div>
+                <label for="new_role" style="display:block;font-size:0.82rem;font-weight:600;margin-bottom:0.3rem;">Role Assignment</label>
+                <select id="new_role" name="role" required style="width:100%;">
+                  <option value="viewer">Viewer (Read-Only)</option>
+                  <option value="operator">Operator (Monitoring &amp; Alert Ack)</option>
+                  <option value="admin">Administrator (Full Access)</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="new_email" style="display:block;font-size:0.82rem;font-weight:600;margin-bottom:0.3rem;">Email Address (Optional)</label>
+                <input type="email" id="new_email" name="email" placeholder="e.g. viewer@example.com" style="width:100%;">
+              </div>
+
+              <button type="submit" class="btn" style="width:100%;margin-top:0.5rem;">Create Account &rarr;</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Password Reset Modal -->
+  <div id="resetModal" class="modal-overlay">
+    <div class="modal-card">
+      <h3 style="margin-bottom:0.5rem;color:var(--text-primary);">Reset Password</h3>
+      <p style="font-size:0.88rem;color:var(--text-secondary);margin-bottom:1.25rem;">
+        Set a new secure password for <strong id="resetTargetUser"></strong>.
+      </p>
+
+      <form id="resetPasswordForm" onsubmit="handlePasswordReset(event)">
+        <input type="hidden" id="resetUserId">
+        <div>
+          <label for="resetNewPassword" style="display:block;font-size:0.82rem;font-weight:600;margin-bottom:0.3rem;">New Password</label>
+          <input type="password" id="resetNewPassword" required minlength="8" placeholder="Min 8 characters" style="width:100%;">
+        </div>
+
+        <div style="display:flex;gap:0.75rem;justify-content:flex-end;margin-top:1.5rem;">
+          <button type="button" class="btn btn-outline" onclick="closeResetModal()">Cancel</button>
+          <button type="submit" class="btn">Update Password</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Email Update Modal -->
+  <div id="emailModal" class="modal-overlay">
+    <div class="modal-card">
+      <h3 style="margin-bottom:0.5rem;color:var(--text-primary);">Update Email Address</h3>
+      <p style="font-size:0.88rem;color:var(--text-secondary);margin-bottom:1.25rem;">
+        Set or update the notification email for <strong id="emailTargetUser"></strong>.
+        <br><small>Leave blank to remove the email.</small>
+      </p>
+
+      <form id="updateEmailForm" onsubmit="handleEmailUpdate(event)">
+        <input type="hidden" id="emailUserId">
+        <div>
+          <label for="userEmailInput" style="display:block;font-size:0.82rem;font-weight:600;margin-bottom:0.3rem;">Email Address</label>
+          <input type="email" id="userEmailInput" placeholder="viewer@example.com" style="width:100%;">
+        </div>
+
+        <div style="display:flex;gap:0.75rem;justify-content:flex-end;margin-top:1.5rem;">
+          <button type="button" class="btn btn-outline" onclick="closeEmailModal()">Cancel</button>
+          <button type="submit" class="btn">Save Email</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+    function showAlert(msg, isSuccess) {
+      const el = document.getElementById('statusAlert');
+      el.style.display = 'block';
+      el.textContent = msg;
+      if (isSuccess) {
+        el.style.background = 'var(--success-bg)';
+        el.style.color = 'var(--success-color)';
+        el.style.border = '1px solid var(--success-border)';
+      } else {
+        el.style.background = 'var(--danger-bg)';
+        el.style.color = 'var(--danger-color)';
+        el.style.border = '1px solid var(--danger-border)';
+      }
+      setTimeout(() => { el.style.display = 'none'; }, 4000);
+    }
+
+    async function handleCreateUser(e) {
+      e.preventDefault();
+      const username = document.getElementById('new_username').value.trim();
+      const password = document.getElementById('new_password').value;
+      const role = document.getElementById('new_role').value;
+      const email = document.getElementById('new_email').value.trim();
+
+      try {
+        const res = await fetch('/api/users', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken
+          },
+          body: JSON.stringify({ username, password, role, email })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          showAlert('User created successfully. Reloading...', true);
+          setTimeout(() => { window.location.reload(); }, 1000);
+        } else {
+          showAlert(data.message || 'Error creating user', false);
+        }
+      } catch (err) {
+        showAlert('Network error creating user.', false);
+      }
+    }
+
+    async function toggleStatus(userId, shouldEnable) {
+      if (!confirm(`Are you sure you want to ${shouldEnable ? 'enable' : 'disable'} this account?`)) return;
+      try {
+        const res = await fetch(`/api/users/${userId}/toggle-status`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken
+          }
+        });
+        const data = await res.json();
+        if (res.ok) {
+          showAlert(`Account ${shouldEnable ? 'enabled' : 'disabled'} successfully.`, true);
+          setTimeout(() => { window.location.reload(); }, 800);
+        } else {
+          showAlert(data.message || 'Action failed', false);
+        }
+      } catch (err) {
+        showAlert('Network error updating status.', false);
+      }
+    }
+
+    function openResetModal(userId, username) {
+      document.getElementById('resetUserId').value = userId;
+      document.getElementById('resetTargetUser').textContent = username;
+      document.getElementById('resetNewPassword').value = '';
+      document.getElementById('resetModal').style.display = 'flex';
+    }
+
+    function closeResetModal() {
+      document.getElementById('resetModal').style.display = 'none';
+    }
+
+    async function handlePasswordReset(e) {
+      e.preventDefault();
+      const userId = document.getElementById('resetUserId').value;
+      const newPassword = document.getElementById('resetNewPassword').value;
+
+      try {
+        const res = await fetch(`/api/users/${userId}/reset-password`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken
+          },
+          body: JSON.stringify({ new_password: newPassword })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          closeResetModal();
+          showAlert('Password reset successfully.', true);
+        } else {
+          showAlert(data.message || 'Error resetting password', false);
+        }
+      } catch (err) {
+        showAlert('Network error resetting password.', false);
+      }
+    }
+
+    // ─── Email Modal Functions ───
+    function openEmailModal(userId, username, currentEmail) {
+      document.getElementById('emailUserId').value = userId;
+      document.getElementById('emailTargetUser').textContent = username;
+      document.getElementById('userEmailInput').value = currentEmail || '';
+      document.getElementById('emailModal').style.display = 'flex';
+    }
+
+    function closeEmailModal() {
+      document.getElementById('emailModal').style.display = 'none';
+    }
+
+    async function handleEmailUpdate(e) {
+      e.preventDefault();
+      const userId = document.getElementById('emailUserId').value;
+      const email = document.getElementById('userEmailInput').value.trim();
+
+      try {
+        const res = await fetch(`/api/users/${userId}/update-email`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken
+          },
+          body: JSON.stringify({ email: email })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          closeEmailModal();
+          showAlert('Email updated successfully. Reloading...', true);
+          setTimeout(() => { window.location.reload(); }, 800);
+        } else {
+          showAlert(data.message || 'Error updating email', false);
+        }
+      } catch (err) {
+        showAlert('Network error updating email.', false);
+      }
+    }
+  </script>
+  {% if current_user %}
+    {% include 'chatbot_widget.html' %}
+    <script src="/static/chatbot.js" defer></script>
+  {% endif %}
+</body>
+</html>

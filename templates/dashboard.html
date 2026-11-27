@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="GridNetX Dashboard – Live smart grid metrics, voltage/current charts, and real-time alerts.">
+  <title>GridNetX – Dashboard</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="/static/script.js" defer></script>
+</head>
+<body>
+  <div class="app-layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <a href="/" class="brand-link">
+          <span class="brand-badge">GNX</span>
+          <div class="brand-text">
+            <h2>GridNetX</h2>
+            <span class="brand-sub">Smart Grid Analysis</span>
+          </div>
+        </a>
+      </div>
+      <nav class="sidebar-nav" aria-label="Main Navigation">
+        <a href="/" class="nav-link">
+          <span class="nav-text">Home</span>
+        </a>
+        <a href="/dashboard" class="nav-link active">
+          <span class="nav-text">Dashboard</span>
+        </a>
+        <a href="/monitor" class="nav-link">
+          <span class="nav-text">Live Monitoring</span>
+        </a>
+        <a href="/alerts" class="nav-link">
+          <span class="nav-text">Alerts</span>
+        </a>
+        <a href="/reports" class="nav-link">
+          <span class="nav-text">Reports</span>
+        </a>
+        {% if current_user and current_user.role == 'admin' %}
+        <a href="/users" class="nav-link">
+          <span class="nav-text">User Management</span>
+        </a>
+        {% endif %}
+        {% if current_user %}
+        <a href="javascript:void(0)" onclick="window.toggleAIChat &amp;&amp; window.toggleAIChat()" class="nav-link">
+          <span class="nav-text">Grid Assistant</span>
+        </a>
+        {% endif %}
+        {% if not current_user %}
+        <a href="/login" class="nav-link">
+          <span class="nav-text">Sign In</span>
+        </a>
+        <a href="/register" class="nav-link">
+          <span class="nav-text">Register</span>
+        </a>
+        {% endif %}
+      </nav>
+      {% if current_user %}
+      <div class="sidebar-user">
+        <div class="user-meta">
+          <span class="user-name">{{ current_user.username }}</span>
+          <span class="user-role-badge {{ current_user.role }}">{{ current_user.role | capitalize }}</span>
+        </div>
+        <form method="POST" action="/logout" style="display:inline;margin:0;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="logout-link" title="Sign out">Logout</button>
+        </form>
+      </div>
+      {% endif %}
+    </aside>
+
+    <main class="main-content">
+      <div id="dashboardApp" class="page-wide">
+
+        <div class="dashboard-header">
+          <h2>Live Grid Dashboard</h2>
+          <div class="meta">
+            <span class="status online"><span class="dot"></span> Simulation Active</span>
+            <span id="val-health" class="status online" style="margin-left:.5rem;"><span class="dot"></span> Grid Healthy</span>
+            <span id="val-timestamp" style="margin-left:.75rem;font-size:.85rem;">--:--:--</span>
+          </div>
+        </div>
+
+        <p style="font-size:0.8rem;color:var(--text-muted);margin-bottom:1rem;">
+          Note: All readings are <strong>simulated</strong> data for laboratory demonstration. Auto-refreshes every 5 s.
+        </p>
+
+        <div id="fetch-error" style="display:none;padding:.6rem 1rem;background:hsla(0,75%,55%,0.15);color:var(--danger-color);border-radius:8px;margin-bottom:1rem;font-size:.9rem;">
+          Could not reach /api/data. Retrying...
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-card voltage">
+            <div class="metric-label">Voltage</div>
+            <div class="metric-value"><span id="val-voltage">---</span> <span class="metric-unit">V</span></div>
+          </div>
+          <div class="metric-card current">
+            <div class="metric-label">Current</div>
+            <div class="metric-value"><span id="val-current">---</span> <span class="metric-unit">A</span></div>
+          </div>
+          <div class="metric-card power">
+            <div class="metric-label">Active Power</div>
+            <div class="metric-value"><span id="val-power">---</span> <span class="metric-unit">kW</span></div>
+          </div>
+          <div class="metric-card frequency">
+            <div class="metric-label">Grid Frequency</div>
+            <div class="metric-value"><span id="val-frequency">---</span> <span class="metric-unit">Hz</span></div>
+          </div>
+          <div class="metric-card energy">
+            <div class="metric-label">Energy</div>
+            <div class="metric-value"><span id="val-energy">---</span> <span class="metric-unit">kWh</span></div>
+          </div>
+          <div class="metric-card alerts">
+            <div class="metric-label">New Alerts</div>
+            <div class="metric-value"><span id="val-alerts">0</span></div>
+          </div>
+        </div>
+
+        <!-- Renewable Energy & Solar Simulation Section -->
+        <section id="renewables-section" class="renewables-section">
+          <div class="renewables-header">
+            <h3>Solar PV &amp; Net Energy Flow Simulation</h3>
+            <span id="val-grid-status" class="status online">
+              <span class="dot"></span> Calculating...
+            </span>
+          </div>
+
+          <div id="renewables-error" style="display:none;padding:.6rem 1rem;background:hsla(0,75%,55%,0.15);color:var(--danger-color);border-radius:8px;margin-bottom:1rem;font-size:.9rem;">
+            Renewable simulation unavailable: <span id="renewables-error-msg"></span>. Retrying...
+          </div>
+
+          <div class="metrics-grid renewables-grid">
+            <div class="metric-card solar">
+              <div class="metric-label">Simulated Solar Output</div>
+              <div class="metric-value"><span id="val-solar-output">---</span> <span class="metric-unit">kW</span></div>
+            </div>
+            <div class="metric-card grid-import">
+              <div class="metric-label">Grid Import</div>
+              <div class="metric-value"><span id="val-grid-import">---</span> <span class="metric-unit">kW</span></div>
+            </div>
+            <div class="metric-card solar-export">
+              <div class="metric-label">Surplus Solar Export</div>
+              <div class="metric-value"><span id="val-solar-export">---</span> <span class="metric-unit">kW</span></div>
+            </div>
+            <div class="metric-card renewable-share">
+              <div class="metric-label">Renewable Contribution</div>
+              <div class="metric-value"><span id="val-renewable-share">---</span> <span class="metric-unit">%</span></div>
+            </div>
+          </div>
+
+          <p class="simulation-notice">
+            <strong>Simulation Notice:</strong> Solar generation and net energy-flow values are mathematically modeled using a 2.5 kW rooftop PV profile and daylight curve; not physical hardware measurements.
+          </p>
+        </section>
+
+        <div class="charts-grid">
+          <div class="chart-container">
+            <h3>Active Demand &amp; Simulated Solar (kW)</h3>
+            <div style="position:relative;height:280px;">
+              <canvas id="powerChart"></canvas>
+            </div>
+          </div>
+          <div class="chart-container">
+            <h3>Voltage &amp; Frequency Trend</h3>
+            <div style="position:relative;height:280px;">
+              <canvas id="voltageChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+  {% if current_user %}
+    {% include 'chatbot_widget.html' %}
+    <script src="/static/chatbot.js" defer></script>
+  {% endif %}
+</body>
+</html>

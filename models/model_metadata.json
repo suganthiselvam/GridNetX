@@ -1,0 +1,47 @@
+{
+  "model_type": "Ridge Regression Pipeline (StandardScaler + Ridge(alpha=1.0))",
+  "library": "scikit-learn",
+  "target": "power_t_plus_1",
+  "target_horizon": "1 step ahead (5 minutes)",
+  "units": {
+    "power": "Watts (W)",
+    "voltage": "Volts (V)",
+    "current": "Amperes (A)",
+    "frequency": "Hertz (Hz)"
+  },
+  "feature_names_order": [
+    "power_lag0",
+    "power_lag1",
+    "power_lag2",
+    "power_rolling_mean_3",
+    "voltage",
+    "current",
+    "frequency",
+    "hour_sin",
+    "hour_cos"
+  ],
+  "feature_count": 9,
+  "random_seed": 42,
+  "split_method": "Chronological 80/20 (No shuffling)",
+  "train_samples": 2301,
+  "test_samples": 576,
+  "train_time_range": [
+    "2026-10-01 00:10:00",
+    "2026-10-08 23:50:00"
+  ],
+  "test_time_range": [
+    "2026-10-08 23:55:00",
+    "2026-10-10 23:50:00"
+  ],
+  "evaluation_metrics": {
+    "model_mae_watts": 31.26,
+    "model_rmse_watts": 38.56,
+    "model_r2_score": 0.9602,
+    "baseline_mae_watts": 32.02,
+    "baseline_rmse_watts": 39.32,
+    "baseline_r2_score": 0.9586,
+    "mae_improvement_percent": 2.38
+  },
+  "training_timestamp": "2026-10-21T10:00:16.286666+00:00",
+  "notes": "Model trained and evaluated on synthetic data; does not establish real-world grid forecasting accuracy."
+}
